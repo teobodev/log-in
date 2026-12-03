@@ -1,6 +1,6 @@
 # Form / Lab
 
-A calm, animated sign-in and registration experience backed by an Express API and SQLite. The browser communicates with the server through same-origin API routes; passwords are hashed on the server and login state is kept in an HTTP-only session cookie.
+A calm, animated sign-in and registration experience backed by an Express API. The browser communicates with the server through same-origin API routes; passwords are hashed on the server and login state is kept in an HTTP-only session cookie. Local development uses SQLite; production uses PostgreSQL when `DATABASE_URL` is configured.
 
 Maintained by [teobodev](https://github.com/teobodev).
 
@@ -8,7 +8,7 @@ Maintained by [teobodev](https://github.com/teobodev).
 
 - Sign in, create an account, and sign out.
 - Password hashing with `bcryptjs`; plaintext passwords are not stored.
-- SQLite account storage and SQLite-backed sessions that survive server restarts when the data directory is persistent.
+- Local SQLite storage for development, with PostgreSQL account and session storage for cloud deployment.
 - Session restoration when the page is reopened or refreshed.
 - Responsive Vue interface with keyboard focus styles, loading/error feedback, and motion that respects reduced-motion settings.
 - Vite development server with an `/api` proxy to Express.
@@ -43,9 +43,10 @@ Open the local URL printed by Vite. The server creates `data/accounts.sqlite` an
 | Variable | Purpose |
 | --- | --- |
 | `SESSION_SECRET` | Secret used to sign session cookies. Required in production; use a unique random value of 32+ characters. |
+| `DATABASE_URL` | PostgreSQL connection URL. Optional locally; required in production. Keep it secret. |
 | `PORT` | HTTP port. Defaults to `3000`; hosting providers usually set this automatically. |
 | `NODE_ENV` | Set to `production` in production. Enables secure session cookies and production static-file caching. |
-| `DATA_DIR` | Directory for SQLite account and session databases. Use a mounted persistent volume in production. |
+| `DATA_DIR` | Local SQLite directory used only when `DATABASE_URL` is empty. |
 | `TRUST_PROXY` | Set to `true` only when HTTPS ends at the hosting provider's trusted reverse proxy. |
 
 Never commit `.env`, credentials, or SQLite database files. `.env.example` contains placeholders only.
@@ -58,13 +59,20 @@ npm run build
 npm start
 ```
 
-The Express server serves the compiled `dist/` frontend and the `/api` endpoints from one origin. This application needs a Node.js host; GitHub Pages or another static-only host cannot run the Express authentication API or preserve SQLite data.
+The Express server serves the compiled `dist/` frontend and the `/api` endpoints from one origin. This application needs a Node.js host; GitHub Pages or another static-only host cannot run the Express authentication API.
 
-For deployment, configure `NODE_ENV=production`, a private `SESSION_SECRET`, and `DATA_DIR` to the path of a mounted persistent disk. Set `TRUST_PROXY=true` only if the provider terminates HTTPS in front of the app. Keep the app on one instance: the current SQLite database and session store are designed for a single server process and a local persistent volume. Back up the volume securely. Do not use an ephemeral filesystem for account data.
+For deployment, configure `NODE_ENV=production`, a private `SESSION_SECRET`, `DATABASE_URL` for PostgreSQL, and `TRUST_PROXY=true` when HTTPS terminates at the hosting provider. The server creates the account and session tables if they do not exist. Existing local SQLite accounts are not copied to PostgreSQL automatically.
 
-### Render deployment
+### Free Render + Neon deployment
 
-The included [`render.yaml`](render.yaml) describes a Node web service with a 1 GB persistent disk mounted at `/var/data`, a generated session secret, and production HTTPS proxy settings. Connect the public GitHub repository to Render and create a Blueprint from this file. The configuration uses Render's paid `0.5c-512mb` plan (currently $7/month) plus persistent SSD storage currently listed at $0.25/GB/month; the configured 1 GB disk adds about $0.25/month. Pricing can change. Render's free web plan does not support persistent disks, so don't switch this service to free while keeping SQLite for account storage. Keep one service instance because SQLite is backed by the local mounted disk. See [Render Blueprint docs](https://render.com/docs/blueprint-spec), [persistent disk docs](https://render.com/docs/disks), and [pricing](https://render.com/pricing).
+The included [`render.yaml`](render.yaml) describes a free Node web service. Neon stores accounts and sessions in PostgreSQL, so they persist independently of Render's temporary filesystem.
+
+1. Create a Neon project and copy its PostgreSQL connection URL. Keep the URL private; it contains database credentials.
+2. In Render, create a Blueprint from this public GitHub repository and use the included `render.yaml`.
+3. When prompted for `DATABASE_URL`, paste the Neon connection URL. Render generates `SESSION_SECRET` from the blueprint.
+4. Deploy and open the `onrender.com` URL shown by Render.
+
+Free services can sleep when idle and take time to wake. Free-plan quotas and limits can change; check [Render's free-service limits](https://render.com/docs/free) and [Neon's plans](https://neon.tech/pricing). The PostgreSQL database remains separate from Render's ephemeral application filesystem. The app is configured for one web-service instance and a small PostgreSQL connection pool.
 
 ## Validation
 
@@ -88,7 +96,7 @@ Run `npm test` for the isolated API smoke test and `npm run build` for the produ
 ├── vite.config.js    # Vue plugin and development API proxy
 ├── index.html
 ├── package.json
-├── render.yaml         # Render Node service and persistent disk blueprint
+├── render.yaml         # Render free Node service blueprint
 └── .env.example
 ```
 
@@ -100,7 +108,7 @@ To manage local accounts, stop the server and run:
 npm run users
 ```
 
-This utility operates on the database selected by `DATA_DIR` (or `./data` by default). Use it only on a trusted machine. Never share database files or password hashes.
+This utility operates on the local SQLite database selected by `DATA_DIR` (or `./data` by default). It does not manage the hosted PostgreSQL database. Use it only on a trusted machine. Never share database files or password hashes.
 
 ## License
 

@@ -30,6 +30,7 @@ async function startServer() {
       PORT: String(port),
       SESSION_SECRET: 'isolated-smoke-test-secret-that-is-over-32-characters',
       DATA_DIR: testDir,
+      DATABASE_URL: '',
     },
   })
   const address = `http://127.0.0.1:${port}`

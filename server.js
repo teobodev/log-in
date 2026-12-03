@@ -36,7 +36,7 @@ if (usePostgres) {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON')
 }
 
-// Keep Express sessions in SQLite too, so login state survives server restarts.
+// Local development stores sessions in SQLite. Production uses PostgreSQL below.
 class SQLiteSessionStore extends session.Store {
   constructor() {
     super()
